@@ -509,7 +509,14 @@ textarea.inp{width:100%;min-height:70px;resize:vertical}
 .imp-t th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-weight:600;padding:7px 8px;white-space:nowrap;z-index:1}
 .imp-t td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
 .imp-t .inp,.imp-t .sel{width:100%;padding:5px 7px;color:var(--text)}
-.imp-t .nm{min-width:220px}.imp-t .dt{min-width:128px}.imp-t .pc{width:64px}.imp-t .mn{width:110px}
+.imp-t .nm{min-width:220px}.imp-t .dt{min-width:128px}.imp-t .mn{width:110px}
+.imp-av{display:flex;gap:4px;flex-wrap:nowrap}
+.imp-av label{position:relative;cursor:pointer}
+.imp-av input{position:absolute;opacity:0;width:1px;height:1px}
+.imp-av span{display:block;min-width:40px;text-align:center;padding:6px 4px;border:1px solid var(--line);border-radius:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.imp-av input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff}
+.imp-av input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
+.imp-pdf{font-size:11.5px;color:var(--muted);margin-top:3px}
 .imp-t tr.off td{opacity:.45}
 .imp-det{margin-top:4px;font-size:12px;color:var(--muted);line-height:1.35}
 .imp-tag{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:10px;white-space:nowrap}
@@ -1543,6 +1550,7 @@ function groupPop(anchor,gid){
 /* ---------- importar PDF ---------- */
 let IMP=null;
 const normName=v=>String(v||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const impQuarter=v=>{v=num(v);if(v>=100)return 100;if(v<=0)return 0;return Math.max(25,Math.min(75,Math.round(v/25)*25))};
 function impStatus(r,cur){if(r.det)return"det";const p=num(r.progress);if(p>=100)return"listo";if(cur&&cur.status==="rev")return"rev";return p>0?"curso":"pend"}
 function pickPdf(){
   const b=S.boards.get(S.boardId);if(!b)return;
@@ -1573,7 +1581,7 @@ function startImport(b,fileName,r){
   const rows=acts.map(a=>{
     const cur=byName[normName(a.nombre)]||null;
     const gk=cur?"g:"+cur.groupId:(a.grupo?(gByName[normName(a.grupo)]?"g:"+gByName[normName(a.grupo)]:"n:"+a.grupo):fallback);
-    return {on:true,name:a.nombre,gk,start:a.inicio||"",end:a.fin||"",progress:a.avance||0,det:!!a.detenida,budget:a.importe||0,
+    return {on:true,name:a.nombre,gk,start:a.inicio||"",end:a.fin||"",progress:impQuarter(a.avance),pdfProgress:num(a.avance),det:!!a.detenida,budget:a.importe||0,
       done:a.realizadas||[],todo:a.porRealizar||[],clave:a.clave||"",unidad:a.unidad||"",cantidad:a.cantidad||0,pu:a.precioUnitario||0,matchId:cur?cur.id:""};
   });
   IMP={boardId:b.id,fileName,tipo:r.tipo,obra:r.obra||"",general:r.avanceGeneral,fecha:r.fechaReporte||"",rows,withUpd:true};
@@ -1587,7 +1595,7 @@ function impGroupOpts(b){
 function renderImport(){
   const w0=document.querySelector("#modal .imp-wrap");const sc=w0?w0.scrollTop:0;
   const b=S.boards.get(IMP.boardId);if(!b){closeModal();IMP=null;return}
-  const opts=impGroupOpts(b);const cat=IMP.rows.some(r=>r.budget||r.clave);
+  const opts=impGroupOpts(b);const gName=r=>{const o=opts.find(x=>x.k===r.gk);return o?o.l:""};const cat=IMP.rows.some(r=>r.budget||r.clave);
   const on=IMP.rows.filter(r=>r.on);const nNew=on.filter(r=>!r.matchId).length,nUpd=on.length-nNew;
   const det=r=>{const t=[];if(r.clave||r.unidad||r.cantidad)t.push([r.clave,r.cantidad?r.cantidad+" "+r.unidad:r.unidad,r.pu?"P.U. "+money(r.pu):""].filter(Boolean).join(" · "));
     if(r.done.length)t.push("Realizado: "+r.done.join("; "));if(r.todo.length)t.push("Por realizar: "+r.todo.join("; "));
@@ -1597,13 +1605,12 @@ function renderImport(){
       (IMP.general>=0?' · avance general del reporte '+Math.round(IMP.general)+'%':"")+'. Revisa y corrige antes de guardar. Las que ya existen en la obra solo se actualizan.</p>'+
     '<div class="imp-opts"><label><input type="checkbox" data-imp-all="1"'+(on.length===IMP.rows.length?" checked":"")+'> Seleccionar todas</label>'+
       '<label><input type="checkbox" data-imp-upd="1"'+(IMP.withUpd?" checked":"")+'> Guardar lo realizado y lo pendiente como actualización de cada actividad</label></div>'+
-    '<div class="imp-wrap"><table class="imp-t"><thead><tr><th></th><th>Actividad</th><th>Grupo</th><th>Inicio</th><th>Fin</th><th>Avance %</th>'+(cat?'<th>Importe</th>':"")+'<th></th></tr></thead><tbody>'+
+    '<div class="imp-wrap"><table class="imp-t"><thead><tr><th></th><th>Actividad</th><th>Inicio</th><th>Fin</th><th>Avance</th>'+(cat?'<th>Importe</th>':"")+'<th></th></tr></thead><tbody>'+
     IMP.rows.map((r,i)=>'<tr class="'+(r.on?"":"off")+'"><td><input type="checkbox" data-imp="'+i+'|on"'+(r.on?" checked":"")+' aria-label="Incluir"></td>'+
-      '<td class="nm"><input class="inp" data-imp="'+i+'|name" value="'+esc(r.name)+'">'+det(r)+'</td>'+
-      '<td><select class="sel" data-imp="'+i+'|gk"'+(r.matchId?" disabled":"")+'>'+opts.map(o=>'<option value="'+esc(o.k)+'"'+(o.k===r.gk?" selected":"")+'>'+esc(o.l)+'</option>').join("")+'</select></td>'+
+      '<td class="nm"><input class="inp" data-imp="'+i+'|name" value="'+esc(r.name)+'">'+(gName(r)?'<div class="imp-det">Grupo: '+esc(gName(r))+'</div>':"")+det(r)+'</td>'+
       '<td class="dt"><input class="inp" type="date" data-imp="'+i+'|start" value="'+esc(r.start)+'"></td>'+
       '<td class="dt"><input class="inp" type="date" data-imp="'+i+'|end" value="'+esc(r.end)+'"></td>'+
-      '<td class="pc"><input class="inp" type="number" min="0" max="100" step="1" data-imp="'+i+'|progress" value="'+esc(r.progress)+'"></td>'+
+      '<td><div class="imp-av" role="radiogroup" aria-label="Avance">'+[0,25,50,75,100].map(v=>'<label><input type="radio" name="imp-av-'+i+'" value="'+v+'" data-imp="'+i+'|progress"'+(r.progress===v?" checked":"")+'><span>'+v+'%</span></label>').join("")+'</div>'+(r.pdfProgress!==r.progress?'<div class="imp-pdf">El PDF dice '+Math.round(r.pdfProgress)+'%</div>':"")+'</td>'+
       (cat?'<td class="mn"><input class="inp" type="number" min="0" step="0.01" data-imp="'+i+'|budget" value="'+esc(r.budget||"")+'"></td>':"")+
       '<td>'+(r.matchId?'<span class="imp-tag upd">Actualiza</span>':'<span class="imp-tag new">Nueva</span>')+'</td></tr>').join("")+
     '</tbody></table></div>'+
@@ -1618,7 +1625,7 @@ function impEdit(t){
   if(!t.dataset.imp)return false;
   const [i,f]=t.dataset.imp.split("|");const r=IMP.rows[+i];if(!r)return true;
   if(f==="on"){r.on=t.checked;renderImport();return true}
-  if(f==="progress"){r.progress=Math.max(0,Math.min(100,Math.round(num(t.value))));return true}
+  if(f==="progress"){r.progress=impQuarter(t.value);return true}
   if(f==="budget"){r.budget=Math.max(0,num(t.value));return true}
   if(f==="name"){r.name=t.value.trim()||r.name;return true}
   r[f]=t.value;return true;
