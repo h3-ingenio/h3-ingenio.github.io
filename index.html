@@ -501,6 +501,15 @@ textarea.inp{width:100%;min-height:70px;resize:vertical}
 .form-grid .inp,.form-grid .sel{width:100%;color:var(--text)}
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .modal.wide{width:min(1040px,100%)}
+.doc-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.doc-head h3{margin:0}
+.doc-list{list-style:none;margin:8px 0 0;padding:0}
+.doc-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.doc-ic{flex:none;width:42px;height:42px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;letter-spacing:.3px}
+.doc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.doc-t b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-t span{font-size:12px;color:var(--muted)}
+.doc-up{font-size:13px;color:var(--muted);margin:6px 0 0}
 .tbl tr.sub-row td{height:30px}
 .sub-cell{display:flex;align-items:center;gap:8px;padding:3px 8px 3px 34px;font-size:12.5px;color:var(--text);text-align:left;min-width:0}
 .sub-cell>span{overflow:hidden;text-overflow:ellipsis}
@@ -989,15 +998,16 @@ function renderBoard(b){
     (canFin()?'<div class="rcard money-card"><div class="rl">Utilidad bruta</div><div class="big'+(st.util<0?" neg":"")+'">'+money(st.util)+'</div><div class="rl">margen '+pct(st.margin)+'</div><div class="rl">'+(st.contract?"contrato ":"facturado ")+shortM(st.base)+' · costo '+shortM(st.cost)+'</div></div>':
       '<div class="rcard money-card"><div class="rl">Actividades</div><div class="big">'+(st.counts.listo||0)+' / '+st.items.length+'</div><div class="rl">terminadas</div><div class="rl">'+fotosOf(f=>f.boardId===b.id).length+' fotos</div></div>')+'</div></div>';
   const ph=isPhone();
-  const tabs=[["tabla",ph?"Actividades":"Tabla principal"],["kanban","Kanban"],["gantt","Gantt"],["avance",ph?"Curva":"Curva de avance"],["fotos",ph?"Fotos":"Reporte fotográfico"]].concat(canFin()?[["finanzas","Finanzas"]]:[]).concat([["historial","Historial"]]);
+  const tabs=[["tabla",ph?"Actividades":"Tabla principal"],["kanban","Kanban"],["gantt","Gantt"],["avance",ph?"Curva":"Curva de avance"],["fotos",ph?"Fotos":"Reporte fotográfico"]].concat(canFin()?[["finanzas","Finanzas"]]:[]).concat([["historial","Historial"],["docs","Documentos"]]);
   h+='<div class="tabs" role="tablist">'+tabs.map(t=>'<button class="tab'+(S.tab===t[0]?" on":"")+'" role="tab" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>').join("")+'</div>';
-  if(S.tab!=="finanzas"&&S.tab!=="fotos"&&S.tab!=="avance"&&S.tab!=="historial")h+=renderToolbar(b);
+  if(S.tab!=="finanzas"&&S.tab!=="fotos"&&S.tab!=="avance"&&S.tab!=="historial"&&S.tab!=="docs")h+=renderToolbar(b);
   if(S.tab==="tabla")h+=renderTable(b);
   else if(S.tab==="kanban")h+=renderKanban(b);
   else if(S.tab==="gantt")h+=renderGantt(b);
   else if(S.tab==="fotos")h+=renderReport(b,st);
   else if(S.tab==="avance")h+=curveChart(b,st);
   else if(S.tab==="historial")h+=renderHistTab(b);
+  else if(S.tab==="docs")h+=renderDocsTab(b);
   else h+=renderFinanzas(b,st);
   return h;
 }
@@ -1562,6 +1572,57 @@ function groupPop(anchor,gid){
 }
 
 /* ---------- modales ---------- */
+/* ---------- documentos ---------- */
+S.docs=S.docs||{};
+const DOC_TYPES=[[/\.pdf$/i,"PDF","#e2445c"],[/\.(jpe?g|png|heic|webp|gif)$/i,"IMG","#00a36c"],[/\.(xlsx?|csv)$/i,"XLS","#037f4c"],[/\.(docx?|txt)$/i,"DOC","#579bfc"],[/\.(dwg|dxf)$/i,"DWG","#a25ddc"],[/\.(pptx?)$/i,"PPT","#fdab3d"],[/\.(zip|rar)$/i,"ZIP","#784bd1"]];
+const docType=n=>{const t=DOC_TYPES.find(x=>x[0].test(n||""));return t?{l:t[1],c:t[2]}:{l:"ARCH",c:"#9b9b9b"}};
+const fmtSize=b=>{b=num(b);return b>=1048576?(Math.round(b/104857.6)/10)+" MB":Math.max(1,Math.round(b/1024))+" KB"};
+function loadDocs(bid){const d=S.docs[bid]||(S.docs[bid]={list:null});if(d.busy)return;d.busy=true;d.err="";
+  api("listDocs",bid).then(l=>{d.list=Array.isArray(l)?l:[]}).catch(e=>{d.err=cleanErr(e);if(!d.list)d.list=[]}).finally(()=>{d.busy=false;render()})}
+function renderDocsTab(b){
+  const d=S.docs[b.id];if(!d)loadDocs(b.id);
+  const l=d&&d.list;
+  return '<div class="panel"><div class="doc-head"><h3>Documentos</h3><button class="btn primary" data-act="doc-up"'+(d&&d.up?" disabled":"")+'>Subir documentos</button></div>'+
+    '<p class="hint">Planos, contratos, estimaciones, reportes y cualquier archivo de la obra, hasta 20 MB cada uno. Los PDFs que importas en la tabla también se guardan aquí.</p>'+
+    (d&&d.up?'<p class="doc-up">'+esc(d.up)+'</p>':"")+(d&&d.err?'<p class="hint" style="color:var(--bad)">'+esc(d.err)+'</p>':"")+
+    (!l?'<p class="hint">Cargando…</p>':!l.length?'<p class="hint">Todavía no hay documentos en esta obra.</p>':
+    '<ul class="doc-list">'+l.map(x=>{const t=docType(x.name);const dt=x.date?fmtDY(String(x.date).slice(0,10)):"";
+      return '<li class="doc-row"><span class="doc-ic" style="background:'+t.c+'">'+t.l+'</span><div class="doc-t"><b title="'+esc(x.name)+'">'+esc(x.name)+'</b><span>'+[dt,fmtSize(x.size),x.byName?"subió "+esc(x.byName):""].filter(Boolean).join(" · ")+'</span></div>'+
+        '<button class="btn sm" data-act="doc-open" data-id="'+esc(x.id)+'">Abrir</button><button class="icon-btn" data-act="doc-del" data-id="'+esc(x.id)+'" aria-label="Borrar documento">'+icon.trash+'</button></li>'}).join("")+'</ul>')+
+  '</div>';
+}
+function pickDocs(){
+  const b=S.boards.get(S.boardId);if(!b)return;
+  const inp=document.createElement("input");inp.type="file";inp.multiple=true;inp.style.display="none";
+  inp.addEventListener("change",()=>{const fl=[...(inp.files||[])];inp.remove();if(fl.length)uploadDocs(b.id,fl)});
+  document.body.appendChild(inp);inp.click();
+}
+async function uploadDocs(bid,files){
+  const d=S.docs[bid]||(S.docs[bid]={list:null});let ok=0,fails=[];
+  for(let k=0;k<files.length;k++){const f=files[k];
+    if(f.size>20*1024*1024){fails.push(f.name+" (pesa más de 20 MB)");continue}
+    d.up="Subiendo "+(k+1)+" de "+files.length+": "+f.name;render();
+    try{const data=await fileB64(f);await api("uploadDoc",{boardId:bid,name:f.name,mime:f.type||"application/octet-stream",data});ok++}
+    catch(e){fails.push(f.name+" ("+cleanErr(e)+")")}}
+  d.up="";loadDocs(bid);
+  if(fails.length)openModal('<h2>Algunos archivos no se subieron</h2><p>'+fails.map(esc).join("<br>")+'</p><div class="modal-actions"><button class="btn primary" data-act="modal-close">Entendido</button></div>');
+  else toast(ok===1?"Se subió el documento.":"Se subieron "+ok+" documentos.");
+}
+async function openDoc(bid,id){
+  const d=S.docs[bid];const x=d&&d.list&&d.list.find(y=>y.id===id);if(!x)return;
+  const view=/\.(pdf|jpe?g|png|gif|webp|txt)$/i.test(x.name);
+  const w=view?window.open("","_blank"):null;
+  if(w){try{w.document.write('<p style="font-family:sans-serif;padding:20px">Abriendo '+esc(x.name)+'…</p>')}catch(e){}}
+  toast("Abriendo "+x.name+"…");
+  try{
+    const r=await api("getDoc",bid,id);
+    const bin=atob(r.data);const arr=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);
+    const url=URL.createObjectURL(new Blob([arr],{type:r.mime||"application/octet-stream"}));
+    if(w&&!w.closed)w.location.href=url;
+    else{const a=document.createElement("a");a.href=url;a.download=r.name||x.name;document.body.appendChild(a);a.click();a.remove()}
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+  }catch(e){if(w)try{w.close()}catch(_){}toast("No se pudo abrir: "+cleanErr(e))}
+}
 /* ---------- subelementos ---------- */
 S.subFold=S.subFold||{};
 const subsOf=i=>Array.isArray(i&&i.subs)?i.subs:[];
@@ -1587,7 +1648,7 @@ async function readPdf(b,f){
   const t0=Date.now();const tick=setInterval(()=>{const el=$("#imp-secs");if(!el){clearInterval(tick);return}el.textContent="Llevamos "+Math.round((Date.now()-t0)/1000)+" segundos"},1000);
   try{
     const data=await fileB64(f);
-    const r=await api("leerPdf",{boardId:b.id,name:f.name,data,hoy:today()});
+    const r=await api("leerPdf",{boardId:b.id,name:f.name,data,hoy:today()});delete S.docs[b.id];
     clearInterval(tick);startImport(b,f.name,r);
   }catch(e){clearInterval(tick);
     let m=cleanErr(e);if(/no permitida/i.test(m))m="El servidor todavía no tiene la función para leer PDFs. Hay que publicar la nueva versión del servidor.";
@@ -1785,6 +1846,10 @@ const A={
   "sub-toggle":t=>{const [iid,sid]=t.dataset.id.split("|");const i=S.items.get(iid);if(i)patch("items",iid,{subs:subsOf(i).map(x=>x.id===sid?Object.assign({},x,{done:!x.done}):x)})},
   "sub-del":t=>{const [iid,sid]=t.dataset.id.split("|");const i=S.items.get(iid);if(i)patch("items",iid,{subs:subsOf(i).filter(x=>x.id!==sid)})},
   "sub-fold":t=>{S.subFold[t.dataset.id]=!S.subFold[t.dataset.id];render()},
+  "doc-up":()=>pickDocs(),
+  "doc-open":t=>openDoc(S.boardId,t.dataset.id),
+  "doc-del":t=>{const bid=S.boardId;const d=S.docs[bid];const x=d&&d.list&&d.list.find(y=>y.id===t.dataset.id);if(!x)return;
+    confirmBox("Borrar documento","Se va a mandar a la papelera de Drive: "+x.name+". Desde ahí se puede recuperar durante 30 días.","Borrar",()=>{api("deleteDoc",bid,x.id).then(()=>{toast("Documento borrado.");loadDocs(bid)}).catch(e=>toast(cleanErr(e)))})},
   "import-pdf":()=>pickPdf(),
   "imp-cancel":()=>{IMP=null;closeModal()},
   "imp-save":()=>{if(IMP)saveImport()},
