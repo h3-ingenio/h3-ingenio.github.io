@@ -1562,12 +1562,13 @@ function fileB64(f){return new Promise((res,rej)=>{const r=new FileReader();r.on
 async function readPdf(b,f){
   if(!/\.pdf$/i.test(f.name)&&f.type!=="application/pdf"){toast("Elige un archivo PDF.");return}
   if(f.size>15*1024*1024){toast("El PDF pesa más de 15 MB. Divídelo o bájale la calidad.");return}
-  openModal('<h2>Leyendo el PDF</h2><p>'+esc(f.name)+'</p><p class="hint">Se están sacando las actividades. Puede tardar hasta un minuto, no cierres esta ventana.</p><div class="ph-prog"><span class="bar" style="width:100%"><i class="indet"></i></span></div>');
+  openModal('<h2>Leyendo el PDF</h2><p>'+esc(f.name)+'</p><p class="hint">Se están sacando las actividades. Normalmente tarda menos de un minuto, pero si Gemini está saturado puede llegar a tres. No cierres esta ventana.</p><p class="imp-sum" id="imp-secs">Llevamos 0 segundos</p>');
+  const t0=Date.now();const tick=setInterval(()=>{const el=$("#imp-secs");if(!el){clearInterval(tick);return}el.textContent="Llevamos "+Math.round((Date.now()-t0)/1000)+" segundos"},1000);
   try{
     const data=await fileB64(f);
     const r=await api("leerPdf",{boardId:b.id,name:f.name,data,hoy:today()});
-    startImport(b,f.name,r);
-  }catch(e){
+    clearInterval(tick);startImport(b,f.name,r);
+  }catch(e){clearInterval(tick);
     let m=cleanErr(e);if(/no permitida/i.test(m))m="El servidor todavía no tiene la función para leer PDFs. Hay que publicar la nueva versión del servidor.";
     openModal('<h2>No se pudo leer el PDF</h2><p>'+esc(m)+'</p><div class="modal-actions"><button class="btn primary" data-act="modal-close">Entendido</button></div>');
   }
