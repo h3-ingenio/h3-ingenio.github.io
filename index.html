@@ -230,7 +230,7 @@ body.auth .side,body.auth .topbar,body.auth .scrim{display:none}
 .ulist legend{font-size:12.5px;color:var(--muted);padding:0 4px}
 .ulist .check{font-size:13.5px;color:var(--text)}
 .ulist .hint{grid-column:1/-1}
-.nofin .group{min-width:840px}
+.nofin .group{min-width:900px}.nofin col.w-name{width:auto}
 @media (max-width:600px){.nofin .group{min-width:650px}.ulist{grid-template-columns:1fr}}
 .role{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600;background:var(--surface-2)}
 .role.admin{background:var(--accent);color:#fff}
@@ -697,6 +697,8 @@ const DEFAULT_GROUPS=["Preliminares","Cimentación","Estructura","Instalaciones"
 const OFICINA="oficina";
 const FIJOS=[{k:"levantamientos",label:"Levantamientos",c:"#579bfc"},{k:"proyectos",label:"Proyectos",c:"#a25ddc"},{k:"cis",label:"CIS Osvaldo",c:"#fdab3d"},{k:"oficina",label:"Oficinas central",c:"#00a36c"}];
 const canFijos=()=>canFin()&&isAdmin();
+// Presupuesto y costo real ya no se muestran en la tabla ni en el detalle de cada elemento.
+const moneyCols=()=>false;
 let ME=null;
 const isAdmin=()=>!ME||ME.rol==="admin";
 const SECCIONES=[{k:"residencial",label:"Residencial",c:"#579bfc"},{k:"gobierno",label:"Gobierno",c:"#00c875"},{k:"proyectos",label:"Proyectos",c:"#a25ddc"},{k:"presupuestos",label:"Presupuestos",c:"#fdab3d"},{k:"privados",label:"Privados",c:"#e2445c"}];
@@ -1053,7 +1055,7 @@ function renderTableMobile(b){
 function renderTable(b){
   if(isPhone())return renderTableMobile(b);
   const groups=groupsOf(b);const all=itemsOf(b.id);
-  const fin=canFin();
+  const fin=moneyCols();
   let h='<div class="board-scroll'+(fin?"":" nofin")+'">';
   if(!groups.length)h+='<div class="empty-state"><h2>Este tablero no tiene grupos</h2><p>Los grupos son las áreas o fases de la obra, como Cimentación o Acabados.</p></div>';
   groups.forEach(g=>{
@@ -1092,7 +1094,7 @@ function rowHtml(i,g){
     '<td class="lbl'+(pr?"":" empty")+'" data-act="prio" data-id="'+esc(i.id)+'" style="'+(pr?"background:"+pr.c:"")+'">'+(pr?esc(pr.label):"")+'</td>'+
     '<td>'+timelineCell(i,g.color||"#579bfc")+'</td>'+
     '<td><button class="prog" data-act="progress" data-id="'+esc(i.id)+'"><span class="bar"><i style="width:'+Math.min(100,num(i.progress))+'%"></i></span><span>'+Math.round(num(i.progress))+'%</span></button></td>'+
-    (canFin()?'<td><input class="num-in" type="number" min="0" step="1000" id="bg-'+esc(i.id)+'" data-hold="1" data-bind="items|'+esc(i.id)+'|budget|num" value="'+(i.budget?num(i.budget):"")+'" placeholder="$" aria-label="Presupuesto"></td>'+
+    (moneyCols()?'<td><input class="num-in" type="number" min="0" step="1000" id="bg-'+esc(i.id)+'" data-hold="1" data-bind="items|'+esc(i.id)+'|budget|num" value="'+(i.budget?num(i.budget):"")+'" placeholder="$" aria-label="Presupuesto"></td>'+
     '<td><span class="money'+(num(i.budget)&&cost>num(i.budget)?" over":"")+'">'+(cost?money(cost):"")+'</span></td>':"")+'</tr>';
 }
 function sumRow(its){
@@ -1103,7 +1105,7 @@ function sumRow(its){
   const avg=its.length?its.reduce((s,i)=>s+num(i.progress),0)/its.length:0;
   return '<tr class="sum-row"><td class="c-name"></td><td></td><td><div class="dist">'+dist+'</div></td><td></td>'+
     '<td><div class="sum" style="text-align:center">'+(starts.length?fmtD(starts[0])+" - "+fmtD(ends[ends.length-1]):"")+'</div></td>'+
-    '<td><div class="sum"><b>'+Math.round(avg)+'%</b>promedio</div></td>'+(canFin()?'<td><div class="sum"><b>'+money(bud)+'</b>suma</div></td><td><div class="sum"><b'+(bud&&cost>bud?' class="over"':"")+'>'+money(cost)+'</b>suma</div></td>':"")+'</tr>';
+    '<td><div class="sum"><b>'+Math.round(avg)+'%</b>promedio</div></td>'+(moneyCols()?'<td><div class="sum"><b>'+money(bud)+'</b>suma</div></td><td><div class="sum"><b'+(bud&&cost>bud?' class="over"':"")+'>'+money(cost)+'</b>suma</div></td>':"")+'</tr>';
 }
 /* ---- kanban ---- */
 function renderKanban(b){
@@ -1477,7 +1479,7 @@ function renderDrawer(){
     '<label for="dr-start">Inicio</label><input class="inp" type="date" id="dr-start" data-bind="items|'+esc(i.id)+'|start" value="'+esc(i.start||"")+'">'+
     '<label for="dr-end">Fin</label><input class="inp" type="date" id="dr-end" data-bind="items|'+esc(i.id)+'|end" value="'+esc(i.end||"")+'">'+
     '<label for="dr-prog">Avance</label><div style="display:flex;gap:8px;align-items:center"><input type="range" id="dr-prog" min="0" max="100" step="5" data-bind="items|'+esc(i.id)+'|progress|num" value="'+num(i.progress)+'" style="flex:1"><b style="min-width:40px;text-align:right">'+Math.round(num(i.progress))+'%</b></div>'+
-    (canFin()?'<label for="dr-bud">Presupuesto</label><input class="inp" type="number" min="0" id="dr-bud" data-hold="1" data-bind="items|'+esc(i.id)+'|budget|num" value="'+(i.budget?num(i.budget):"")+'">'+
+    (moneyCols()?'<label for="dr-bud">Presupuesto</label><input class="inp" type="number" min="0" id="dr-bud" data-hold="1" data-bind="items|'+esc(i.id)+'|budget|num" value="'+(i.budget?num(i.budget):"")+'">'+
     '<label>Costo real</label><div>'+money(gs.reduce((s,x)=>s+num(x.amount),0))+' <span style="color:var(--muted);font-size:12px">('+gs.length+' gasto'+(gs.length===1?"":"s")+')</span></div>':"")+
   '</div>'+
   '<div class="dr-sec">Fotos'+(fts.length?' <span class="g-count">'+fts.length+'</span>':"")+'</div>'+
@@ -1678,7 +1680,7 @@ function impGroupOpts(b){
 function renderImport(){
   const w0=document.querySelector("#modal .imp-wrap");const sc=w0?w0.scrollTop:0;
   const b=S.boards.get(IMP.boardId);if(!b){closeModal();IMP=null;return}
-  const opts=impGroupOpts(b);const gName=r=>{const o=opts.find(x=>x.k===r.gk);return o?o.l:""};const cat=IMP.rows.some(r=>r.budget||r.clave);
+  const opts=impGroupOpts(b);const gName=r=>{const o=opts.find(x=>x.k===r.gk);return o?o.l:""};const cat=moneyCols()&&IMP.rows.some(r=>r.budget||r.clave);
   const on=IMP.rows.filter(r=>r.on);const nNew=on.filter(r=>!r.matchId).length,nUpd=on.length-nNew;
   const det=r=>{const t=[];if(r.clave||r.unidad||r.cantidad)t.push([r.clave,r.cantidad?r.cantidad+" "+r.unidad:r.unidad,r.pu?"P.U. "+money(r.pu):""].filter(Boolean).join(" · "));
     const n=r.done.length+r.todo.length;if(n)t.push(n+" subelemento"+(n===1?"":"s")+": "+r.done.concat(r.todo).join("; "));
