@@ -501,6 +501,17 @@ textarea.inp{width:100%;min-height:70px;resize:vertical}
 .form-grid .inp,.form-grid .sel{width:100%;color:var(--text)}
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .modal.wide{width:min(1040px,100%)}
+.tbl tr.sub-row td{height:30px}
+.sub-cell{display:flex;align-items:center;gap:8px;padding:3px 8px 3px 34px;font-size:12.5px;color:var(--text);text-align:left;min-width:0}
+.sub-cell>span{overflow:hidden;text-overflow:ellipsis}
+.sub-chk{width:17px;height:17px;border:1.5px solid var(--muted);border-radius:4px;background:none;display:inline-grid;place-items:center;padding:0;flex:none;color:#fff;font-size:11px;line-height:1;cursor:pointer}
+.sub-chk.on{background:#00c875;border-color:#00c875}
+.sub-done{color:var(--muted);text-decoration:line-through}
+.sub-tog{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:1px 7px;background:none;white-space:nowrap;flex:none}
+.mc-subs{display:flex;flex-direction:column;gap:6px}
+.mc-subs .sub-cell,.dr-subs .sub-cell{padding:0}
+.dr-subs{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.dr-subs .sub-cell{padding:4px 0;border-bottom:1px solid var(--line)}
 .imp-sum{margin:0 0 10px;color:var(--muted);font-size:13px}
 .imp-opts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px;font-size:13px}
 .imp-opts label{display:flex;align-items:center;gap:6px}
@@ -1018,6 +1029,7 @@ function renderTableMobile(b){
       h+='<div class="mlist">'+its.map(i=>{const st=stOf(i.status||"pend");const late=isLate(i);const nu=(i.updates||[]).length;const np=[...S.fotos.values()].filter(f=>f.itemId===i.id).length;
         return '<div class="mcard" data-act="open-item" data-id="'+esc(i.id)+'" role="button" tabindex="0">'+
           '<div class="mc-top"><span class="mc-name">'+esc(i.name)+'</span><button class="mc-st" data-act="status" data-id="'+esc(i.id)+'" style="background:'+st.c+'">'+esc(st.label)+'</button></div>'+
+          (subsOf(i).length?'<div class="mc-subs">'+subsOf(i).map(x=>subLine(i,x)).join("")+'</div>':"")+
           '<div class="mc-meta">'+(i.owner?avatar(i.owner)+'<span>'+esc(i.owner)+'</span>':'<span>Sin persona</span>')+
             '<span class="'+(late?"late-chip":"")+'">'+(i.start&&i.end?(late?"Venció ":"")+fmtD(i.start)+" - "+fmtD(i.end):"Sin fechas")+'</span>'+
             (np?'<span class="mc-ic">'+icon.cam+np+'</span>':"")+(nu?'<span class="mc-ic">'+icon.chat+nu+'</span>':"")+'</div>'+
@@ -1043,7 +1055,7 @@ function renderTable(b){
     if(!col){
       h+='<table class="tbl"><colgroup><col class="w-name"><col class="w-per"><col class="w-st"><col class="w-pr"><col class="w-tl"><col class="w-pg">'+(fin?'<col class="w-m"><col class="w-m">':"")+'</colgroup>'+
         '<thead><tr><th class="c-name">Elemento</th><th>Persona</th><th>Estatus</th><th>Prioridad</th><th>Cronograma</th><th>Avance</th>'+(fin?'<th>Presupuesto</th><th>Costo real</th>':"")+'</tr></thead><tbody>';
-      its.forEach(i=>{h+=rowHtml(i,g)});
+      its.forEach(i=>{h+=rowHtml(i,g);if(!S.subFold[i.id])subsOf(i).forEach(x=>{h+='<tr class="sub-row"><td class="c-name">'+subLine(i,x)+'</td><td colspan="'+(fin?7:5)+'"></td></tr>'})});
       h+='<tr class="add-row"><td class="c-name"><input class="add-in" id="add-'+esc(g.id)+'" data-add-group="'+esc(g.id)+'" data-hold="1" placeholder="+ Agregar elemento" aria-label="Agregar elemento a '+esc(g.name)+'" value="'+esc(S.draft["add-"+g.id]||"")+'"></td><td colspan="'+(fin?7:5)+'"></td></tr>';
       h+=sumRow(its);
       h+='</tbody></table>';
@@ -1063,7 +1075,7 @@ function rowHtml(i,g){
   const st=stOf(i.status||"pend"),pr=prOf(i.priority);
   const cost=itemCost(i.id);const nu=(i.updates||[]).length;const np=[...S.fotos.values()].filter(f=>f.itemId===i.id).length;
   return '<tr data-id="'+esc(i.id)+'">'+
-    '<td class="c-name"><div class="name-cell"><input class="name-in" id="nm-'+esc(i.id)+'" data-hold="1" data-bind="items|'+esc(i.id)+'|name" value="'+esc(i.name)+'" aria-label="Nombre del elemento">'+
+    '<td class="c-name"><div class="name-cell"><input class="name-in" id="nm-'+esc(i.id)+'" data-hold="1" data-bind="items|'+esc(i.id)+'|name" value="'+esc(i.name)+'" aria-label="Nombre del elemento">'+subTog(i)+
     (np?'<button class="icon-btn upd" data-act="open-item" data-id="'+esc(i.id)+'" aria-label="Ver fotos">'+icon.cam+'<em>'+np+'</em></button>':"")+'<button class="icon-btn upd" data-act="open-item" data-id="'+esc(i.id)+'" aria-label="Abrir detalle y comentarios">'+icon.chat+(nu?'<em>'+nu+'</em>':"")+'</button></div></td>'+
     '<td><button class="person" data-act="person" data-id="'+esc(i.id)+'">'+avatar(i.owner)+(i.owner?'<span class="pn">'+esc(i.owner.split(" ")[0])+'</span>':"")+'</button></td>'+
     '<td class="lbl" data-act="status" data-id="'+esc(i.id)+'" style="background:'+st.c+'">'+esc(st.label)+'</td>'+
@@ -1266,7 +1278,7 @@ function curveChart(b,st){
     '<div class="legend"><span><i style="background:var(--muted)"></i>Programado (según las fechas de las actividades)</span><span><i style="background:var(--accent)"></i>Real</span></div>'+
     '<p class="hint" style="margin-top:10px">El avance real se guarda cada día que alguien mueve el avance de una actividad. Esta obra tiene registro desde el '+fmtDY(first)+'.</p></div>';
 }
-const HF={progress:"el avance",status:"el estatus",name:"el nombre",owner:"el responsable",priority:"la prioridad",start:"la fecha de inicio",end:"la fecha de fin",budget:"el presupuesto",notes:"las notas",groupId:"el área",client:"el cliente",location:"la ubicación",resident:"el residente",contract:"el monto del contrato",seccion:"la sección",date:"la fecha",concept:"el concepto",provider:"el proveedor",desc:"la descripción",invoice:"la factura",amount:"el monto",type:"el tipo",number:"el número",collected:"el cobro",metodo:"la forma de pago",pagado:"el pago"};
+const HF={subs:"los subelementos",progress:"el avance",status:"el estatus",name:"el nombre",owner:"el responsable",priority:"la prioridad",start:"la fecha de inicio",end:"la fecha de fin",budget:"el presupuesto",notes:"las notas",groupId:"el área",client:"el cliente",location:"la ubicación",resident:"el residente",contract:"el monto del contrato",seccion:"la sección",date:"la fecha",concept:"el concepto",provider:"el proveedor",desc:"la descripción",invoice:"la factura",amount:"el monto",type:"el tipo",number:"el número",collected:"el cobro",metodo:"la forma de pago",pagado:"el pago"};
 function hv(v){v=String(v==null?"":v);return /^\d{4}-\d{2}-\d{2}$/.test(v)?fmtDY(v):v}
 function histText(h){
   const nm=h.rowName?'"'+esc(h.rowName)+'"':"";const bf=esc(hv(h.before)),af=esc(hv(h.after));
@@ -1460,6 +1472,9 @@ function renderDrawer(){
   '</div>'+
   '<div class="dr-sec">Fotos'+(fts.length?' <span class="g-count">'+fts.length+'</span>':"")+'</div>'+
   (PH.enabled()?uploader(i.id)+(fts.length?photoGrid(fts,"item"):""):'<p class="hint">'+PH.disabledMsg+'</p>')+
+  '<div class="dr-sec">Subelementos'+(subsOf(i).length?' <span class="g-count">'+subsOf(i).filter(x=>x.done).length+'/'+subsOf(i).length+'</span>':"")+'</div>'+
+  '<div class="dr-subs">'+subsOf(i).map(x=>subLine(i,x,true)).join("")+'</div>'+
+  '<input class="inp" style="width:100%;margin-bottom:6px" data-add-sub="'+esc(i.id)+'" data-hold="1" placeholder="+ Agregar subelemento y presiona Enter" enterkeyhint="done">'+
   '<div class="dr-sec">Notas</div><textarea class="inp" id="dr-notes" data-hold="1" data-bind="items|'+esc(i.id)+'|notes" placeholder="Especificaciones, pendientes, contactos">'+esc(i.notes||"")+'</textarea>'+
   '<div class="dr-sec">Actualizaciones</div><textarea class="inp" id="dr-upd" data-hold="1" data-draft="upd-'+esc(i.id)+'" placeholder="Escribe una actualización: avance del día, problemas, acuerdos">'+esc(S.draft["upd-"+i.id]||"")+'</textarea>'+
   '<div style="display:flex;justify-content:flex-end;margin:8px 0 14px"><button class="btn primary" data-act="post-update" data-id="'+esc(i.id)+'">Publicar</button></div>'+
@@ -1547,6 +1562,12 @@ function groupPop(anchor,gid){
 }
 
 /* ---------- modales ---------- */
+/* ---------- subelementos ---------- */
+S.subFold=S.subFold||{};
+const subsOf=i=>Array.isArray(i&&i.subs)?i.subs:[];
+function subLine(i,x,del){const k=esc(i.id)+'|'+esc(x.id);return '<div class="sub-cell"><button class="sub-chk'+(x.done?" on":"")+'" data-act="sub-toggle" data-id="'+k+'" aria-label="'+(x.done?"Marcar como pendiente":"Marcar como hecho")+'">'+(x.done?"✓":"")+'</button><span class="'+(x.done?"sub-done":"")+'">'+esc(x.name)+'</span>'+(del?'<button class="icon-btn" data-act="sub-del" data-id="'+k+'" aria-label="Borrar subelemento" style="margin-left:auto">'+icon.trash+'</button>':"")+'</div>'}
+function subTog(i){const ss=subsOf(i);if(!ss.length)return"";return '<button class="sub-tog" data-act="sub-fold" data-id="'+esc(i.id)+'" title="Mostrar u ocultar subelementos">'+ss.filter(x=>x.done).length+'/'+ss.length+(S.subFold[i.id]?" ▸":" ▾")+'</button>'}
+function addSub(id,name){const i=S.items.get(id);name=String(name||"").trim();if(!i||!name)return;patch("items",id,{subs:subsOf(i).concat([{id:uid(),name:name.slice(0,200),done:false}])})}
 /* ---------- importar PDF ---------- */
 let IMP=null;
 const normName=v=>String(v||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -1599,13 +1620,12 @@ function renderImport(){
   const opts=impGroupOpts(b);const gName=r=>{const o=opts.find(x=>x.k===r.gk);return o?o.l:""};const cat=IMP.rows.some(r=>r.budget||r.clave);
   const on=IMP.rows.filter(r=>r.on);const nNew=on.filter(r=>!r.matchId).length,nUpd=on.length-nNew;
   const det=r=>{const t=[];if(r.clave||r.unidad||r.cantidad)t.push([r.clave,r.cantidad?r.cantidad+" "+r.unidad:r.unidad,r.pu?"P.U. "+money(r.pu):""].filter(Boolean).join(" · "));
-    if(r.done.length)t.push("Realizado: "+r.done.join("; "));if(r.todo.length)t.push("Por realizar: "+r.todo.join("; "));
+    const n=r.done.length+r.todo.length;if(n)t.push(n+" subelemento"+(n===1?"":"s")+": "+r.done.concat(r.todo).join("; "));
     return t.length?'<div class="imp-det">'+esc(t.join(" | ")).slice(0,600)+'</div>':""};
   openModal('<h2>Importar desde PDF</h2>'+
     '<p class="imp-sum">'+esc(IMP.fileName)+' · '+IMP.rows.length+' actividad'+(IMP.rows.length===1?"":"es")+' encontrada'+(IMP.rows.length===1?"":"s")+
       (IMP.general>=0?' · avance general del reporte '+Math.round(IMP.general)+'%':"")+'. Revisa y corrige antes de guardar. Las que ya existen en la obra solo se actualizan.</p>'+
     '<div class="imp-opts"><label><input type="checkbox" data-imp-all="1"'+(on.length===IMP.rows.length?" checked":"")+'> Seleccionar todas</label>'+
-      '<label><input type="checkbox" data-imp-upd="1"'+(IMP.withUpd?" checked":"")+'> Guardar lo realizado y lo pendiente como actualización de cada actividad</label>'+
       '<label><input type="checkbox" data-imp-drop="1"'+(IMP.dropEmpty?" checked":"")+'> Quitar los grupos que se queden vacíos</label></div>'+
     '<div class="imp-wrap"><table class="imp-t"><thead><tr><th></th><th>Actividad</th><th>Inicio</th><th>Fin</th><th>Avance</th>'+(cat?'<th>Importe</th>':"")+'<th></th></tr></thead><tbody>'+
     IMP.rows.map((r,i)=>'<tr class="'+(r.on?"":"off")+'"><td><input type="checkbox" data-imp="'+i+'|on"'+(r.on?" checked":"")+' aria-label="Incluir"></td>'+
@@ -1644,18 +1664,20 @@ function saveImport(){
     return t.length?"Del reporte "+IMP.fileName+" ("+r.progress+"%)\n"+t.join("\n"):""};
   let nNew=0,nUpd=0;
   rows.forEach(r=>{
-    const txt=updText(r);const up=txt?[{id:uid(),byName:who,text:txt,at:now}]:[];
+    const subs=r.done.map(n=>({id:uid(),name:n,done:true})).concat(r.todo.map(n=>({id:uid(),name:n,done:false})));
     const cur=r.matchId?S.items.get(r.matchId):null;
     if(cur){
       const p={progress:r.progress,status:impStatus(r,cur)};
       if(r.start&&r.start!==cur.start)p.start=r.start;if(r.end&&r.end!==cur.end)p.end=r.end;
       if(r.budget&&!num(cur.budget))p.budget=r.budget;
-      if(up.length)p.updates=(cur.updates||[]).concat(up);
+      if(subs.length){const have=subsOf(cur).slice();const idx={};have.forEach((x,k)=>idx[normName(x.name)]=k);
+        subs.forEach(x=>{const k=idx[normName(x.name)];if(k==null)have.push(x);else if(x.done&&!have[k].done)have[k]=Object.assign({},have[k],{done:true})});p.subs=have}
+      const ups=(cur.updates||[]).filter(u=>!/^Del reporte /.test(String(u.text||"")));if(ups.length!==(cur.updates||[]).length)p.updates=ups;
       patch("items",cur.id,p);nUpd++;
     }else{
       const gid=r.gk.startsWith("g:")?r.gk.slice(2):newIds[r.gk.slice(2)];
       const notes=[r.clave?"Clave: "+r.clave:"",r.unidad||r.cantidad?"Cantidad: "+(r.cantidad||"")+" "+r.unidad:"",r.pu?"Precio unitario: "+money(r.pu):""].filter(Boolean).join("\n");
-      const d={boardId:b.id,groupId:gid,name:r.name,status:impStatus(r,null),progress:r.progress,order:++order,createdAt:now,updates:up};
+      const d={boardId:b.id,groupId:gid,name:r.name,status:impStatus(r,null),progress:r.progress,order:++order,createdAt:now,updates:[],subs};
       if(r.start)d.start=r.start;if(r.end)d.end=r.end;if(r.budget)d.budget=r.budget;if(notes)d.notes=notes;
       put("items",uid(),d);nNew++;
     }
@@ -1760,6 +1782,9 @@ const A={
     const its=itemsOf(b.id).filter(i=>i.groupId===g.id);
     confirmBox("Borrar grupo "+g.name,its.length?"También se borran sus "+its.length+" elementos.":"El grupo está vacío.","Borrar grupo",()=>{its.forEach(i=>removeDoc("items",i.id));setGroups(b,groupsOf(b).filter(x=>x.id!==g.id))})},
   "add-group":()=>{const b=S.boards.get(S.boardId);const gs=groupsOf(b);setGroups(b,gs.concat([{id:uid(),name:"Grupo nuevo",color:GCOLORS[gs.length%GCOLORS.length]}]))},
+  "sub-toggle":t=>{const [iid,sid]=t.dataset.id.split("|");const i=S.items.get(iid);if(i)patch("items",iid,{subs:subsOf(i).map(x=>x.id===sid?Object.assign({},x,{done:!x.done}):x)})},
+  "sub-del":t=>{const [iid,sid]=t.dataset.id.split("|");const i=S.items.get(iid);if(i)patch("items",iid,{subs:subsOf(i).filter(x=>x.id!==sid)})},
+  "sub-fold":t=>{S.subFold[t.dataset.id]=!S.subFold[t.dataset.id];render()},
   "import-pdf":()=>pickPdf(),
   "imp-cancel":()=>{IMP=null;closeModal()},
   "imp-save":()=>{if(IMP)saveImport()},
@@ -1925,6 +1950,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){if(!$("#pop").hidden)closePop();else if(!$("#modal").hidden)closeModal();else if(S.drawer){S.drawer=null;render()}return}
   if(e.key!=="Enter")return;
   if(t.getAttribute&&t.getAttribute("role")==="button"&&t.dataset.act){e.preventDefault();t.click();return}
+  if(t.dataset&&t.dataset.addSub){e.preventDefault();const v=t.value;t.value="";addSub(t.dataset.addSub,v);setTimeout(()=>{const n=document.querySelector('[data-add-sub]');if(n)n.focus()},60);return}
   if(t.dataset&&t.dataset.addGroup){e.preventDefault();const v=t.value;if(v.trim()){delete S.draft["add-"+t.dataset.addGroup];t.value="";addItem(t.dataset.addGroup,v);forceRender()}return}
   if(t.closest&&t.closest("#login-form")){e.preventDefault();const b=$("#login-form [data-act]");if(b)b.click();return}
   if(t.id==="my-name"){e.preventDefault();A["save-name"]();return}
