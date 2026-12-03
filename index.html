@@ -1578,14 +1578,14 @@ function startImport(b,fileName,r){
   if(!acts.length){openModal('<h2>No encontré actividades</h2><p>El PDF no trae actividades o conceptos que se puedan leer. Si es un escaneo o una foto, prueba con el archivo original.</p><div class="modal-actions"><button class="btn primary" data-act="modal-close">Entendido</button></div>');return}
   const byName={};itemsOf(b.id).forEach(i=>{const k=normName(i.name);if(k&&!byName[k])byName[k]=i});
   const gs=groupsOf(b);const gByName={};gs.forEach(g=>gByName[normName(g.name)]=g.id);
-  const fallback=gs.length?"g:"+gs[0].id:"n:Actividades";
+  const fallback=gByName["actividades"]?"g:"+gByName["actividades"]:"n:Actividades";
   const rows=acts.map(a=>{
     const cur=byName[normName(a.nombre)]||null;
     const gk=cur?"g:"+cur.groupId:(a.grupo?(gByName[normName(a.grupo)]?"g:"+gByName[normName(a.grupo)]:"n:"+a.grupo):fallback);
     return {on:true,name:a.nombre,gk,start:a.inicio||"",end:a.fin||"",progress:impQuarter(a.avance),pdfProgress:num(a.avance),det:!!a.detenida,budget:a.importe||0,
       done:a.realizadas||[],todo:a.porRealizar||[],clave:a.clave||"",unidad:a.unidad||"",cantidad:a.cantidad||0,pu:a.precioUnitario||0,matchId:cur?cur.id:""};
   });
-  IMP={boardId:b.id,fileName,tipo:r.tipo,obra:r.obra||"",general:r.avanceGeneral,fecha:r.fechaReporte||"",rows,withUpd:true};
+  IMP={boardId:b.id,fileName,tipo:r.tipo,obra:r.obra||"",general:r.avanceGeneral,fecha:r.fechaReporte||"",rows,withUpd:true,dropEmpty:true};
   renderImport();
 }
 function impGroupOpts(b){
@@ -1605,7 +1605,8 @@ function renderImport(){
     '<p class="imp-sum">'+esc(IMP.fileName)+' · '+IMP.rows.length+' actividad'+(IMP.rows.length===1?"":"es")+' encontrada'+(IMP.rows.length===1?"":"s")+
       (IMP.general>=0?' · avance general del reporte '+Math.round(IMP.general)+'%':"")+'. Revisa y corrige antes de guardar. Las que ya existen en la obra solo se actualizan.</p>'+
     '<div class="imp-opts"><label><input type="checkbox" data-imp-all="1"'+(on.length===IMP.rows.length?" checked":"")+'> Seleccionar todas</label>'+
-      '<label><input type="checkbox" data-imp-upd="1"'+(IMP.withUpd?" checked":"")+'> Guardar lo realizado y lo pendiente como actualización de cada actividad</label></div>'+
+      '<label><input type="checkbox" data-imp-upd="1"'+(IMP.withUpd?" checked":"")+'> Guardar lo realizado y lo pendiente como actualización de cada actividad</label>'+
+      '<label><input type="checkbox" data-imp-drop="1"'+(IMP.dropEmpty?" checked":"")+'> Quitar los grupos que se queden vacíos</label></div>'+
     '<div class="imp-wrap"><table class="imp-t"><thead><tr><th></th><th>Actividad</th><th>Inicio</th><th>Fin</th><th>Avance</th>'+(cat?'<th>Importe</th>':"")+'<th></th></tr></thead><tbody>'+
     IMP.rows.map((r,i)=>'<tr class="'+(r.on?"":"off")+'"><td><input type="checkbox" data-imp="'+i+'|on"'+(r.on?" checked":"")+' aria-label="Incluir"></td>'+
       '<td class="nm"><input class="inp" data-imp="'+i+'|name" value="'+esc(r.name)+'">'+(gName(r)?'<div class="imp-det">Grupo: '+esc(gName(r))+'</div>':"")+det(r)+'</td>'+
@@ -1623,6 +1624,7 @@ function impEdit(t){
   if(!IMP)return false;
   if(t.dataset.impAll){IMP.rows.forEach(r=>r.on=t.checked);renderImport();return true}
   if(t.dataset.impUpd){IMP.withUpd=t.checked;return true}
+  if(t.dataset.impDrop){IMP.dropEmpty=t.checked;return true}
   if(!t.dataset.imp)return false;
   const [i,f]=t.dataset.imp.split("|");const r=IMP.rows[+i];if(!r)return true;
   if(f==="on"){r.on=t.checked;renderImport();return true}
@@ -1636,7 +1638,6 @@ function saveImport(){
   const rows=IMP.rows.filter(r=>r.on&&r.name);if(!rows.length)return;
   let gs=groupsOf(b);const newIds={};
   rows.filter(r=>!r.matchId&&r.gk.startsWith("n:")).forEach(r=>{const n=r.gk.slice(2);if(!newIds[n]){const g={id:uid(),name:n,color:GCOLORS[gs.length%GCOLORS.length]};gs=gs.concat([g]);newIds[n]=g.id}});
-  if(Object.keys(newIds).length)setGroups(b,gs);
   let order=itemsOf(b.id).reduce((m,i)=>Math.max(m,num(i.order)),0);
   const who=myName||(ME&&ME.nombre)||"";const now=new Date().toISOString();
   const updText=r=>{if(!IMP.withUpd)return"";const t=[];if(r.done.length)t.push("Realizado:\n- "+r.done.join("\n- "));if(r.todo.length)t.push("Por realizar:\n- "+r.todo.join("\n- "));
@@ -1659,6 +1660,9 @@ function saveImport(){
       put("items",uid(),d);nNew++;
     }
   });
+  const used=new Set(itemsOf(b.id).map(i=>i.groupId));
+  const finalGs=IMP.dropEmpty?gs.filter(g=>used.has(g.id)):gs;
+  if(Object.keys(newIds).length||finalGs.length!==groupsOf(b).length)setGroups(b,finalGs);
   IMP=null;closeModal();
   toast([nNew?"Se agregaron "+nNew+" actividad"+(nNew===1?"":"es"):"",nUpd?(nNew?"s":"S")+(nUpd===1?"e actualizó 1":"e actualizaron "+nUpd):""].filter(Boolean).join(" y ")+".");
 }
